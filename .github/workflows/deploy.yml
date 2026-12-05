@@ -1,0 +1,33 @@
+name: Deploy bot
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: votingbot-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEPLOY_KEY: ${{ secrets.POSLEDSTVIYA_DEPLOY_KEY }}
+      DEPLOY_HOST: ${{ vars.POSLEDSTVIYA_DEPLOY_HOST }}
+      DEPLOY_HOST_KEY: ${{ vars.POSLEDSTVIYA_HOST_KEY }}
+    steps:
+      - name: Deploy exact main revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_KEY:?}" "${DEPLOY_HOST:?}" "${DEPLOY_HOST_KEY:?}"
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$DEPLOY_HOST_KEY" > "$RUNNER_TEMP/known_hosts"
+          ssh -T -i "$RUNNER_TEMP/deploy_key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "root@$DEPLOY_HOST" "$GITHUB_SHA"
